@@ -1,0 +1,32 @@
+---
+- name: Inštalácia web serverov (Ubuntu a SUSE)
+  hosts: webservers
+  become: true
+  tasks:
+    - name: Inštalácia Apache
+      ansible.builtin.package:
+        name: apache2
+        state: present
+        update_cache: true
+
+    - name: Spustenie a povolenie služby Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+
+- name: Inštalácia ľahkej databázy (AlmaLinux)
+  hosts: databases
+  become: true
+  tasks:
+    # Ak chceš naozaj len lokálnu súborovú DB, zmeň 'mariadb-server' na 'sqlite' a zmaž úlohu nižšie
+    - name: Inštalácia MariaDB servera
+      ansible.builtin.dnf:
+        name: mariadb-server
+        state: present
+
+    - name: Spustenie a povolenie služby MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
