@@ -1,0 +1,35 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+
+  (1..3).each do |i|
+    config.vm.define "node#{i}" do |node|
+      node.vm.hostname = "node#{i}"
+
+      node.vm.provider "virtualbox" do |vb|
+        vb.name = "ansible-node-#{i}"
+        vb.memory = "1024"
+        vb.cpus = 1
+        # Pripojenie do vašej siete NatNetwork
+        vb.customize ["modifyvm", :id, "--nic2", "natnetwork", "--nat-network2", "NatNetwork"]
+      end
+
+      node.vm.provision "shell", inline: <<-SHELL
+        # 1. Povolenie prihlasovania heslom (user: vagrant, heslo: vagrant)
+        sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+        systemctl restart ssh
+
+        # 2. Nastavenie pevnej IP adresy (10.0.2.101, 102, 103)
+        cat <<EOF > /etc/netplan/99-natnet.yaml
+network:
+  version: 2
+  ethernets:
+    enp0s8:
+      dhcp4: no
+      addresses:
+        - 10.0.2.10#{i}/24
+EOF
+        netplan apply
+      SHELL
+    end
+  end
+end
