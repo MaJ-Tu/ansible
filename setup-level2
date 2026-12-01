@@ -1,0 +1,100 @@
+---
+- name: Konfigurácia databázy (AlmaLinux)
+  hosts: databases
+  become: true
+  vars:
+    db_name: moja_appka
+    db_user: web_user
+    db_pass: TajneHeslo123
+  tasks:
+    - name: Inštalácia MariaDB a Python knižnice pre Ansible
+      ansible.builtin.dnf:
+        name:
+          - mariadb-server
+          - python3-PyMySQL
+        state: present
+
+    - name: Povolenie vzdialeného pripojenia pre MariaDB (bind-address)
+      ansible.builtin.lineinfile:
+        path: /etc/my.cnf.d/mariadb-server.cnf
+        regexp: '^#?bind-address'
+        line: 'bind-address = 0.0.0.0'
+      notify: Reštart MariaDB
+
+    - name: Spustenie MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+
+    - name: Otvorenie portu 3306 vo firewalle
+      ansible.posix.firewalld:
+        service: mysql
+        permanent: true
+        state: enabled
+        immediate: true
+
+    - name: Vytvorenie databázy
+      community.mysql.mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_unix_socket: /var/lib/mysql/mysql.sock
+
+    - name: Vytvorenie používateľa s prístupom zo siete (%)
+      community.mysql.mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_pass }}"
+        host: "%"
+        priv: "{{ db_name }}.*:ALL"
+        state: present
+        login_unix_socket: /var/lib/mysql/mysql.sock
+
+  handlers:
+    - name: Reštart MariaDB
+      ansible.builtin.service:
+        name: mariadb
+        state: restarted
+
+- name: Konfigurácia web serverov (Ubuntu a SUSE)
+  hosts: webservers
+  become: true
+  vars:
+    db_host: "{{ hostvars['alma_server']['ansible_host'] }}"
+    db_name: moja_appka
+    db_user: web_user
+    db_pass: TajneHeslo123
+  tasks:
+    - name: Inštalácia Apache, PHP a MySQL ovládača
+      ansible.builtin.package:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - apache2
+        - php
+        - "{{ 'php-mysql' if ansible_os_family == 'Debian' else 'php-mysqlnd' }}"
+
+    - name: Zapnutie PHP modulu na SUSE
+      ansible.builtin.command: a2enmod php8
+      when: ansible_os_family == "Suse"
+      changed_when: false
+
+    - name: Spustenie Apache
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+
+    - name: Vytvorenie testovacieho PHP skriptu na spojenie s DB
+      ansible.builtin.copy:
+        dest: "{{ '/var/www/html/index.php' if ansible_os_family == 'Debian' else '/srv/www/htdocs/index.php' }}"
+        content: |
+          <?php
+          $conn = new mysqli("{{ db_host }}", "{{ db_user }}", "{{ db_pass }}", "{{ db_name }}");
+          if ($conn->connect_error) {
+              die("Chyba spojenia: " . $conn->connect_error);
+          }
+          echo "Úspešne pripojené k databáze na AlmaLinuxe z servera: " . gethostname();
+          ?>
+
+          ansible-galaxy collection install community.mysql ansible.posix
+
