@@ -1,0 +1,36 @@
+---
+- name: Install and configure Apache web server
+  hosts: all
+  become: true
+
+  vars:
+    apache_package: "{{ 'httpd' if ansible_os_family == 'RedHat' else 'apache2' }}"
+    apache_service: "{{ 'httpd' if ansible_os_family == 'RedHat' else 'apache2' }}"
+
+  tasks:
+    - name: Install Apache
+      ansible.builtin.package:
+        name: "{{ apache_package }}"
+        state: present
+
+    - name: Start and enable Apache
+      ansible.builtin.service:
+        name: "{{ apache_service }}"
+        state: started
+        enabled: true
+
+    - name: Create custom index.html
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        content: |
+          <html>
+          <head><title>Ansible Training</title></head>
+          <body>
+            <h1>Welcome to Ansible Training!</h1>
+            <p>Server: {{ inventory_hostname }}</p>
+            <p>OS: {{ ansible_distribution }}</p>
+          </body>
+          </html>
+        owner: root
+        group: root
+        mode: '0644'
