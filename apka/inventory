@@ -1,0 +1,13 @@
+[app]
+ubuntu ansible_host=10.0.2.4
+suse ansible_host=10.0.2.5
+
+[database]
+alma ansible_host=10.0.2.6
+
+[linux:children]
+app
+database
+
+[linux:vars]
+ansible_user=kubo
