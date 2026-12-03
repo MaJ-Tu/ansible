@@ -1,0 +1,9 @@
+postgresql_version: "16"
+
+postgresql_db: weather
+postgresql_user: weather_user
+postgresql_password: "WeatherLab2026!"
+
+postgresql_allowed_networks:
+  - 10.0.2.4/32
+  - 10.0.2.5/32
